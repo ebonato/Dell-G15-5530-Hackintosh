@@ -1,5 +1,7 @@
 # Comparação das EFIs do Dell G15 5530
 
+Comparação histórica das revisões identificadas abaixo. Para escolher entre as quatro EFIs atuais e consultar o resultado no i7, veja o [guia do fork](../README.md).
+
 A EFI que Rodrigo Rangel publicou para instalar e iniciar o Tahoe contém o **OpenCore 1.0.8 Debug**. O carregador UEFI, o OpenCore e o OpenRuntime dele coincidem byte a byte com a distribuição Debug da Acidanthera. Já no perfil de instalação, os **23 kexts habilitados que contêm código são Release**. Na nossa Live Debug, há **14 kexts Debug e 4 Release** habilitados. `UTBMap` fornece o mapa USB por meio de um plist.
 
 ## Versões e perfis comparados

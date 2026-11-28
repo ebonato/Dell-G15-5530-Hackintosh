@@ -1,11 +1,15 @@
 # Roteiro do Hackintosh no Dell G15 5530
 
+O [estado do fork e os quatro perfis](../README.md) incluem a tentativa sem vídeo no login e a [validação das três telas](EFI-INCREMENTAL.md).
+
 **Alvo:** macOS Tahoe para uso diário, com boot pelo NVMe dedicado, Windows no
 seu próprio SSD, tela interna acelerada a 120 Hz, rede, áudio, teclado,
 touchpad, USB e repouso validados no Dell. A RTX 3050 e o HDMI têm uma etapa
 própria de ativação e teste.
 
-**Estado em 22/11/2026.** O Tahoe 26.7.3 iniciou até o Finder no volume
+## Instalação concluída em 22/11/2026
+
+O Tahoe 26.7.3 iniciou até o Finder no volume
 `G15` do NVMe dedicado com a `EFI-Live-Release` no pendrive. A tela
 Sobre Este Mac mostrou `Display 8 MB`, compatível com vídeo básico.
 Metal e boot independente pelo SSD ainda precisam de teste.
@@ -139,9 +143,9 @@ repetibilidade do boot e o teste do hub no macOS seguem pendentes.
 
 | Tela | Saída vista pelo Windows | GPU que dirige a tela |
 | --- | --- | --- |
-| Painel interno | eDP | NVIDIA RTX 3050 `10DE:25EC` na sessão observada |
-| Samsung Odyssey G5 | HDMI direto do notebook | NVIDIA RTX 3050 `10DE:25EC` |
-| 27G2E1 | DisplayPort pelo USB-C traseiro, convertido para HDMI pelo hub | Intel UHD `8086:A78B` |
+| Painel interno FHD 120 Hz | eDP | Intel UHD em modo híbrido. Antes da correção do modo na BIOS, NVIDIA RTX 3050 `10DE:25EC` na sessão observada |
+| Samsung Odyssey G5, 2560 × 1440 | HDMI direto do notebook | NVIDIA RTX 3050 `10DE:25EC` |
+| 27G2E1, 1920 × 1080 | DisplayPort pelo USB-C traseiro, convertido para HDMI pelo hub | Intel UHD `8086:A78B` |
 
 Os caminhos são da sessão do Windows. Conferir a seleção de Hybrid/Optimus
 e observar também o monitor pelo USB-C no teste de Recuperação. O hub USB
@@ -201,7 +205,7 @@ e inicia Windows pelo SSD dele. O USB ainda permite recuperar o Tahoe.
 
 ### 4. Aceleração, periféricos e energia
 
-Os testes incrementais partem da EFI-Live-Release e ficam na pasta `EFI-Incremental`. O primeiro teste usa o WhateverXe oficial 0.8.3 para a Intel UHD A78B. [Mudanças, versões e instruções de teste](EFI-INCREMENTAL.md)
+Os testes incrementais partem da EFI-Live-Release e ficam na pasta `EFI-Incremental`. O primeiro teste usou o WhateverXe oficial 0.8.3 para a Intel UHD A78B. [Mudanças, versões e instruções de teste](EFI-INCREMENTAL.md)
 
 Depois de confirmar que o boot é repetível, aproveitar as otimizações
 de Rodrigo Rangel uma por vez sobre a EFI Live validada. Testar cada função com as dependências
@@ -210,11 +214,11 @@ que ela exige. Para vídeo, brilho e repouso, conferir a DSDT da BIOS
 
 | Função | Sequência e teste no Dell |
 | --- | --- |
-| **UHD e tela interna** | Validar o fork WhateverXe de Rodrigo Rangel junto com o pacote Tahoe WhateverXe Graphics **0.4.4**. Na EFI de Rodrigo, o perfil de sistema carrega WhateverXe e o de instalação carrega WhateverGreen. Após instalar o pacote e reiniciar, conferir Metal, 120 Hz, brilho, reprodução de vídeo e retorno da tela após apagar. O painel interno é a primeira prioridade gráfica. [Pacote 0.4.4](https://github.com/b00t0x/WhateverXe-Graphics/releases/tag/v0.4.4) |
-| **Patches pós-instalação** | Conferir a versão/build com `sw_vers` e o relatório `install-macos.sh check`. O script de Rodrigo Rangel trata os patches de vídeo VA e o shim Metal stencil, instala XeSpeakers e G15.app e configura `pmset`. Conferir o resultado de cada etapa, pois o script continua em alguns casos de falha. Os patches VA fazem checagens de bytes e guardam cópias em `/Library/G15-uhd`. Revalidar VA e stencil após reinstalar o pacote gráfico. [Pós-instalação de Rodrigo Rangel](../README.md#post-install-in-macos) |
+| **UHD e tela interna** | Testar o WhateverXe oficial 0.8.6 com Graphics 0.4.5, confirmar Metal e 120 Hz e depois adicionar o monitor USB-C em modo estendido. [Teste e resultados da Incremental](EFI-INCREMENTAL.md) |
+| **Patches pós-instalação** | O teste do i7 usa o Graphics 0.4.5 oficial. A camada de Rush foi validada no i5 com 0.4.4. Em 177f370, o histórico registra a retirada de duas alterações que prejudicavam a decodificação H.264. [Histórico da EFI de Rush](../CHANGELOG.md) |
 | **Áudio e entrada** | Testar alto-falantes, microfone e headset com AudShim + XeSpeakers. Validar teclado e teclas Fn com VoodooPS2 e G15.app. Para o touchpad, partir do VoodooI2C/I2CHID de Rodrigo Rangel, conferir o dispositivo real e testar gestos, polling e, em seguida, interrupções GPIO e wake. |
 | **USB e rede** | Validar o mapa próprio em todas as portas testadas, inclusive após repouso. Testar Ethernet Realtek, Wi-Fi Intel, Bluetooth Intel e reconexão. A Recuperação já conectou por Wi-Fi. |
-| **RTX 3050 e HDMI** | Com a UHD estável, testar NullMoth separadamente. Rodrigo Rangel usa **3.0** e a RTX 4050 junto à UHD. A live demonstrou a RTX 3050 em um ASUS com o MUX na dedicada e registrou instabilidade ao trocar versões. No Dell, confirmar Metal na RTX, compatibilidade com o painel interno via UHD, HDMI com cabo ligado no boot e após hotplug e estabilidade em uso real. [Projeto NullMoth](https://github.com/nullmoth/nvidia-macos-driver) · [HDMI no Dell de Rodrigo Rangel](../README.md#what-partly-works) |
+| **RTX 3050 e HDMI** | Com a UHD estável, testar NullMoth separadamente. Rush documenta **3.1** no upstream de 28/11 e a RTX 4050 junto à UHD. A live demonstrou a RTX 3050 em um ASUS com o MUX na dedicada e registrou instabilidade ao trocar versões. No Dell, confirmar Metal na RTX, compatibilidade com o painel interno via UHD, HDMI com cabo ligado no boot e após hotplug e estabilidade em uso real. [Projeto NullMoth](https://github.com/nullmoth/nvidia-macos-driver) · [HDMI no Dell de Rodrigo Rangel](https://github.com/rodgod-rr/Dell-G15-5530-Hackintosh/blob/177f370/README.md#what-partly-works) |
 | **Repouso e bateria** | Só depois de testar as duas GPUs, validar S0/Deep Idle, tampa, retorno do painel, retomada de áudio/rede, G15Fan, G15PM, política de E-cores e consumo na bateria. Testar o corte de energia da RTX e os ajustes de idle separadamente. Rodrigo Rangel usou GPIO `GPP_E3` para wake do touchpad. O caminho físico precisa ser conferido no nosso Dell. |
 
 Os perfis derivados de Rodrigo em `EFI/OC` usam `csr-active-config=130A0000`
@@ -243,6 +247,6 @@ O equipamento demonstrado é o ASUS TUF Gaming F16.
 | 02:49–03:36 | Preparou os ajustes de EFI do NullMoth, instalou o driver, experimentou 2.9 e 3.0 e mostrou a RTX com aceleração e HDMI. A troca de versão apresentou instabilidade. |
 | 03:25–03:50 | Voltou a áudio e touchpad, ajustou os kexts Voodoo e o som de boot e mostrou as entradas separadas do OpenCore e do Windows Boot Manager. |
 
-A [sequência original de Rodrigo Rangel](../README.md#install-from-scratch)
+A [sequência original de Rodrigo Rangel](https://github.com/rodgod-rr/Dell-G15-5530-Hackintosh/blob/177f370/README.md#install-from-scratch)
 continua como referência para esse chassi, especialmente a transição para
 WhateverXe, a validação da UHD com o painel interno e as rotinas de S0.

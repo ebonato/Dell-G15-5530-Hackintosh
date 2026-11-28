@@ -1,5 +1,7 @@
 # Coletas ACPI nativas — BIOS 1.35.0 e 1.37.0
 
+A referência para os perfis em uso no i7 e o teste gráfico é o [guia do fork](../README.md). As seções abaixo registram as decisões de ACPI por BIOS e por perfil.
+
 Estas tabelas são evidência para comparação, não arquivos para copiar para a EFI.
 As duas coletas ficam disponíveis ao Git; não há regra ignorando `acpi-native`.
 
