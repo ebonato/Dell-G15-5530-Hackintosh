@@ -2,6 +2,53 @@
 
 **Perfil preparado em 28/11/2026.** OpenCore 1.0.8, macOS Tahoe 26.7.3 no volume `G15`, SMBIOS `MacBookPro16,2`, Hybrid/Advanced Optimus ativo. A meta é Metal na UHD A78B para o painel e o USB-C, seguido de aceleração pela RTX 3050 no Samsung G5 via HDMI. [Hardware e quatro perfis](../README.md)
 
+## TAHOE em 29/11 — Recuperação com vídeo básico
+
+O teste somente VBT com CCS original terminou novamente sem imagem. Após um desligamento forçado, o OpenCore acusou erro de parse na tentativa de entrar na Recuperação. No Windows, o plist tinha 19 bytes diferentes, inclusive o primeiro caractere do XML. Os outros 175 arquivos da EFI coincidiam com a referência. A causa da corrupção e sua relação com a tela preta continuam indeterminadas. Os quatro logs mais recentes do OpenCore continham apenas zeros.
+
+O pendrive agora inicia com um perfil temporário que altera somente a entrada de WhateverXe em Kernel/Add para desabilitada. A EFI-Incremental local conserva o perfil de teste VBT. O config temporário passou no ocvalidate 1.0.8, e os 92 blocos de BaseSystem.dmg corresponderam à chunklist. O CHKDSK em leitura indicou 16 KiB em duas cadeias perdidas. Há cópia de 612 arquivos no PC. O boot físico de Recuperação ainda precisa ser verificado.
+
+Para recuperar os registros, escolha TAHOE pelo F12 e a entrada de Recuperação do macOS no OpenCore. Se necessário, pressione espaço no seletor para mostrar entradas auxiliares. Monte o volume de Dados de G15 e execute o coletor com --data-volume como no exemplo abaixo. Como o WhateverXe está desativado nesse boot, o coletor ao vivo da VBT não terá TGLVBT para exportar.
+
+## Perfil de teste guardado — VBT com CCS original
+
+O perfil VBT guardado no pendrive e a EFI-Incremental local usam **WhateverXe 0.8.6 DEBUG `12acd1f`**, UUID `2A9BA090-E0CC-357B-9D1B-64F4D79ADED3`. O pacote instalado no macOS é Graphics 0.4.5. O perfil usa `-wexdbg -wex-g15-vbt-only` e o driver Apple mantém sua escolha de CCS. No fork, o preset conserva a correção de duplicatas externas na VBT e a instrumentação que pode gravar o estado da GPU após uma falha. As demais intervenções do G15 ficam desligadas. [CI DEBUG e RELEASE](https://github.com/ebonato/WhateverXe/actions/runs/46201265846) · [Tabela dos controles individuais](https://github.com/ebonato/WhateverXe/blob/12acd1f/docs/g15-i7.md)
+
+1. Ligue em modo híbrido, apenas com o painel interno. No menu F12, escolha **TAHOE → G15**. Registre se o painel chega ao login e se o Num Lock responde. Durante o verbose, procure `G15 controls vbtOnly=1` e a decisão de `Multi-Context (Compute Command Streamer)`. A build anterior anunciou `Enabled` com esse mesmo pacote Graphics.
+2. Se abrir o Finder, rode o coletor abaixo e confira `G15VBTOnly`, `WhateverXeFirmwarePorts`, `IntelAccelerator` e Metal. O arquivo de hang só aparece se o driver passar pela detecção de falta de progresso ou pelo reset e conseguir gravar no volume.
+
+```sh
+sudo /bin/bash "/Volumes/TAHOE/G15-Intel/diagnostico-tahoe.sh"
+```
+
+3. Se a tela apagar, entre na Recuperação e monte o volume de Dados do G15 no Utilitário de Disco. No Terminal, use o nome que aparecer em `/Volumes`. O exemplo abaixo copia os arquivos persistentes da instalação para uma pasta `whateverxe-…` nova no pendrive. Cada coleta preserva os arquivos das anteriores.
+
+```sh
+/bin/bash "/Volumes/TAHOE/G15-Intel/diagnostico-tahoe.sh" --data-volume "/Volumes/G15 - Data"
+```
+
+4. Para o segundo teste, `G15-Intel/config-vbt-noccs-12acd1f.plist` contém a mesma configuração com um argumento a mais, `-wex-g15-noccs`. Ele direciona a computação para o RCS e deixa o GGTT na mesma condição do primeiro teste. Para ativá-lo, copie esse plist sobre `EFI/OC/config.plist` do TAHOE. `G15-Intel/config-vbt-12acd1f.plist` restaura o primeiro teste. A build anterior filmada e seu plist ficaram em `G15-Intel/backup-d8c27b7` com a estrutura relativa a `EFI/OC`.
+
+## Resultado do teste físico de 28/11 com a build combinada
+
+O login ficou sem imagem nas duas tentativas relatadas, uma com o adaptador USB-C → HDMI ligado ao monitor e outra com ele desconectado. Os quadros são de uma gravação. A ordem abaixo usa os sufixos dos arquivos como posições aproximadas em milissegundos. A ligação do monitor na tentativa filmada ficou indeterminada.
+
+| Posição no vídeo | Evidência |
+| --- | --- |
+| 13,378 s | O APFS conclui a montagem de `G15 - Data` e o launchd executa tarefas do sistema. |
+| 18,410 s | Aparecem mensagens de AppleKeyStore e AMFI. A inicialização continua nos quadros seguintes. |
+| 21,825 s | O WhateverXe reconhece a A78B, indica `FB-only=0` e seleciona o driver TGL. O log informa 64 MB de DVMT pré-alocada. |
+| 22,508 s | O probe de IntelAccelerator encontra a A78B rev. 04. Aparecem `TGL framebuffer start entered`, `ddi=0 mode=1` e a entrada na alocação de recursos. O retorno do framebuffer fica fora dos quadros. |
+| 25,391 s | O driver Intel informa que o firmware gráfico foi desabilitado pela NVRAM, seleciona o scheduler host preemptivo e habilita o Compute Command Streamer. |
+| 26,190 s | O WhateverXe registra a conclusão das etapas 5 e 6 e retorno 1 da inicialização do acelerador. Outros serviços continuam emitindo mensagens. |
+| 26,457 s | O driver informa multi-contexto CCS habilitado e scheduler host preemptivo. `TGL accelerator start returned 1` registra sucesso da chamada nativa de inicialização do acelerador. |
+| 29,956 s | AMFI registra o aviso não fatal para o plugin CertPrune do XProtect. A sequência mostra varredura de Wi-Fi e atividade de serviços depois do aviso. |
+| 31,422 s | MobileSoftwareUpdate conclui uma reversão para o snapshot 359. Há atividade de Wi-Fi e de outros serviços depois da inicialização do acelerador. |
+
+O boot oficial 0.8.6 com imagem havia registrado conflito de portas na VBT, 7 MB e `IONDRVFramebuffer`. O parser do fork tolera duplicatas externas sob condições específicas. Isso pode explicar por que este boot avançou até iniciar o acelerador. Ainda faltam o estado da VBT deste boot, o resultado do modeset do painel e a atividade do WindowServer na transição para o login. Os quadros também não permitem verificar Metal ou determinar se o sistema inteiro parou quando a imagem sumiu. Os seis logs de OpenCore mais recentes examinados no TAHOE tinham 262.144 bytes cada, todos zero. O relatório do Finder anterior continua sendo a referência da versão oficial. [Tratamento da VBT](https://github.com/ebonato/WhateverXe/blob/d8c27b7/WhateverXe/kern_vbt.hpp) · [Retorno do acelerador](https://github.com/ebonato/WhateverXe/blob/d8c27b7/WhateverXe/kern_xe.cpp#L16333)
+
+[Comparação integral dos forks e próximos testes](COMPARACAO-WHATEVERXE-0.8.6.md)
+
 ## O que já aconteceu no i7
 
 | Perfil | Evidência local |
@@ -42,9 +89,9 @@ sudo bash ./coletar-vbt.sh
 
 A 0.8.4 tratou casos de Metal ausente, portas USB-C ociosas que bloqueavam o vídeo inicial e problemas de transição do eDP. A 0.8.5 corrigiu outros casos de tela preta ou aceleração indisponível quando o macOS assumia o vídeo. A 0.8.6 traz ajustes de treinamento DisplayPort e sinalização de profundidade de cor. O parâmetro novo `-wex-tgl-edp-keep` é específico para Tiger Lake. O i7-13650HX usa o caminho Raptor Lake-S/HX. O parser oficial ainda rejeita registros divergentes para uma mesma porta. [0.8.4](https://github.com/b00t0x/WhateverXe/releases/tag/0.8.4) · [0.8.5](https://github.com/b00t0x/WhateverXe/releases/tag/0.8.5) · [0.8.6](https://github.com/b00t0x/WhateverXe/releases/tag/0.8.6) · [Parser da 0.8.6](https://github.com/b00t0x/WhateverXe/blob/0.8.6/WhateverXe/kern_vbt.hpp)
 
-Na Incremental, o kext RELEASE oficial substitui a build Debug do Rush. Foram retirados `-wex-g15-setmode-sleeponly` e `-wex-g15-noccs` (funções do fork) e `-wexdbg` (diagnóstico da build Debug). Para o teste, `-allow3d -disablegfxfirmware` habilitam o caminho gráfico indicado pelo projeto. O perfil usa o ajuste DVMT já testado, AMFIAnchor com seu injector e SIP `03080000`. `msgbuf=4194304 IGLogLevel=3` auxiliam a coleta. O pacote Graphics instala os componentes no macOS e reconstrói a coleção auxiliar de kexts. [Instruções do WhateverXe](https://github.com/b00t0x/WhateverXe/tree/0.8.6#installation) · [Graphics 0.4.5](https://github.com/b00t0x/WhateverXe-Graphics/releases/tag/v0.4.5)
+No teste oficial anterior, o kext RELEASE oficial substituiu a build Debug do Rush. Foram retirados `-wex-g15-setmode-sleeponly` e `-wex-g15-noccs` (funções do fork) e `-wexdbg` (diagnóstico da build Debug). Para o teste, `-allow3d -disablegfxfirmware` habilitam o caminho gráfico indicado pelo projeto. O perfil usa o ajuste DVMT já testado, AMFIAnchor com seu injector e SIP `03080000`. `msgbuf=4194304 IGLogLevel=3` auxiliam a coleta. O pacote Graphics instala os componentes no macOS e reconstrói a coleção auxiliar de kexts. [Instruções do WhateverXe](https://github.com/b00t0x/WhateverXe/tree/0.8.6#installation) · [Graphics 0.4.5](https://github.com/b00t0x/WhateverXe-Graphics/releases/tag/v0.4.5)
 
-## Como reproduzir o teste no Tahoe instalado
+## Como reproduzir o perfil oficial anterior
 
 1. Com o modo híbrido ativo, comece pelo painel interno e dê boot por **F12 → TAHOE → G15**. No desktop, abra `G15-Intel/WhateverXe-Graphics-0.4.5.pkg` no pendrive. Após o instalador concluir, reinicie pela mesma EFI. O boot anterior à instalação do pacote ainda usa a pilha antiga no SSD.
 2. Se o primeiro boot apagar o painel antes de instalar o pacote, use a EFI oficial 0.8.3 guardada em `G15-Intel/EFI-WEX-Oficial`, que já chegou ao Finder com AMFIAnchor. Instale o pacote no volume G15 e retome a Incremental 0.8.6 para medir o resultado.
